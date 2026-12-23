@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+tmpstate/
+
+# the real encrypted release and this app's own sealed site identity —
+# never committed; they arrive at deploy time, not from this repo
+release.enc
+data/
