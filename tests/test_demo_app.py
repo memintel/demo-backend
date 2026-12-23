@@ -53,6 +53,13 @@ def client(tmp_path, monkeypatch):
         yield c
 
 
+def test_dashboard_serves_html(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]
+    assert "canvas-logic-poc" in r.text
+
+
 @pytest.mark.skipif(not SIBLING_LOGIC_ROOT.is_dir(), reason="sibling canvas-logic-poc/logic not present on this machine")
 def test_locked_then_loaded_then_locked_again(client):
     import fixtures

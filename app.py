@@ -28,6 +28,7 @@ from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 
 import fixtures
 from gateway import logic_gate, logic_loader
@@ -108,3 +109,85 @@ async def demo_compliance_score(account_id: str = "demo-account", period: str = 
         "grade": result.score_grade,
         "components": result.components,
     }
+
+
+_DASHBOARD_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>canvas-logic-poc — demo backend</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 20px; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 16px 0; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .badge.on { background: #dcfce7; color: #166534; }
+  .badge.off { background: #fee2e2; color: #991b1b; }
+  button { background: #1a1a1a; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 14px; }
+  button:hover { background: #333; }
+  pre { background: #f6f6f6; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+  .muted { color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>canvas-logic-poc — demo backend</h1>
+  <p class="muted">A standalone app proving the locked-logic + licence mechanism works end to end. See its README for what this does and does not prove.</p>
+
+  <div class="card">
+    <strong>Intelligence slice:</strong>
+    <span id="status-badge" class="badge">checking…</span>
+    <p class="muted" id="status-detail"></p>
+    <button onclick="refreshHealth()">Refresh</button>
+  </div>
+
+  <div class="card">
+    <strong>Run the real, locked ComplianceHealthComputer</strong>
+    <p class="muted">Calls <code>POST /demo/compliance-score</code> against fixed demo inputs. Loaded purely from the encrypted release — this server never holds the plaintext source.</p>
+    <button onclick="runScore()">Compute score</button>
+    <pre id="score-output">—</pre>
+  </div>
+
+<script>
+async function refreshHealth() {
+  const badge = document.getElementById('status-badge');
+  const detail = document.getElementById('status-detail');
+  badge.textContent = 'checking…';
+  badge.className = 'badge';
+  try {
+    const r = await fetch('/health');
+    const body = await r.json();
+    const loaded = body.intelligence_slice_loaded;
+    badge.textContent = loaded ? 'loaded' : 'not loaded';
+    badge.className = 'badge ' + (loaded ? 'on' : 'off');
+    detail.textContent = loaded
+      ? 'A licence is active and the locked modules are in memory.'
+      : 'No licence yet, licence expired, or no release file shipped with this deploy.';
+  } catch (e) {
+    badge.textContent = 'unreachable';
+    badge.className = 'badge off';
+    detail.textContent = String(e);
+  }
+}
+
+async function runScore() {
+  const out = document.getElementById('score-output');
+  out.textContent = 'running…';
+  try {
+    const r = await fetch('/demo/compliance-score?account_id=acct-1&period=2026-12', { method: 'POST' });
+    const body = await r.json();
+    out.textContent = JSON.stringify(body, null, 2);
+  } catch (e) {
+    out.textContent = String(e);
+  }
+  refreshHealth();
+}
+
+refreshHealth();
+</script>
+</body>
+</html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
+async def dashboard():
+    return _DASHBOARD_HTML
